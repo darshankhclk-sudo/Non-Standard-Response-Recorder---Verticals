@@ -2,12 +2,12 @@
 
 The original 12-field approval form interface and workflow are retained.
 
-## Architecture (Vercel + Google Sheets + Resend; no Apps Script or Supabase)
+## Architecture (Vercel + Google Sheets + Gmail SMTP; no Apps Script or Supabase)
 
 - Vercel hosts the original form and its server-side API routes.
 - Vercel reads the existing Google Sheet's `Conditions` tab for the dynamic Door Type and Specify Request dropdowns.
 - Vercel appends each submission to the existing `Submissions` tab, preserving the original 13-column order (Timestamp + the 12 form fields).
-- Resend sends the confirmation email after Google Sheets confirms that the submission has been saved.
+- Gmail SMTP sends the confirmation email from the configured personal Gmail account after Google Sheets confirms that the submission has been saved.
 - No Google Apps Script and no Supabase are used.
 
 ## One-time Google Sheets setup
@@ -29,20 +29,20 @@ The `Conditions` tab keeps the same layout as the original Apps Script:
 
 Dropdown data is read from the sheet when requested; edits to Conditions do not require a Vercel redeployment.
 
-## One-time Resend setup
+## One-time Gmail SMTP setup
 
-1. Create a Resend account.
-2. Verify a sender domain you control in Resend.
+1. Use a personal Gmail account with 2-Step Verification enabled.
+2. Create a Google App Password for this application.
 3. Add these Vercel environment variables:
-   - `RESEND_API_KEY`: your Resend API key.
-   - `RESEND_FROM_EMAIL`: a verified sender address on that domain (for example, `approvals@yourdomain.com`).
+   - `GMAIL_USER`: the Gmail sender address.
+   - `GMAIL_APP_PASSWORD`: the 16-character Google App Password. Store it only in Vercel; never commit it to Git or share it in chat.
 
 The confirmation email subject and content retain the original form's wording and submitted-field summary. The sender display name is **Approval Form System**.
 
 ## Vercel setup
 
 1. Import this GitHub repository into Vercel.
-2. Add the environment variables above to the Vercel project (Production, and Preview if you plan to test Preview deployments).
+2. Add the environment variables below to the Vercel project (Production, and Preview if you plan to test Preview deployments).
 3. Deploy or redeploy after adding the variables.
 
 Required environment variables:
