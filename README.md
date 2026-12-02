@@ -1,46 +1,72 @@
 # Aristo Non-Standard Approval Form
 
-The original 12-field form layout is retained.
+The original 12-field approval form interface and workflow are retained.
 
-## Architecture (no Supabase)
-- Vercel hosts the public form and server-side API routes.
-- The existing Google Sheet remains the source of truth:
-  - `Conditions` supplies the live dropdown options.
-  - `Submissions` receives new submissions.
-- Google Apps Script reads Conditions, appends submissions, and sends the confirmation email with MailApp.
-- There is no Supabase database or Supabase account requirement.
+## Architecture (Vercel + Google Sheets + Resend; no Apps Script or Supabase)
 
-## Google Apps Script setup
-1. Open the existing Apps Script project associated with the current form.
-2. Replace the server code with `apps-script/Code.gs`.
-3. In Project Settings > Script Properties add:
-   - `API_SECRET`: a long random secret value.
-   - `SPREADSHEET_ID`: `1y2t5s85_XnAph3bAJQagzA9dKXSdvbb01temfzMFWlY` (optional; this is the default).
-4. Deploy > New deployment > Web app.
-5. Set Execute as: Me. Set Who has access: Anyone.
-6. Authorize Google Sheets and Mail permissions.
-7. Copy the deployed `/exec` URL.
+- Vercel hosts the original form and its server-side API routes.
+- Vercel reads the existing Google Sheet's `Conditions` tab for the dynamic Door Type and Specify Request dropdowns.
+- Vercel appends each submission to the existing `Submissions` tab, preserving the original 13-column order (Timestamp + the 12 form fields).
+- Resend sends the confirmation email after Google Sheets confirms that the submission has been saved.
+- No Google Apps Script and no Supabase are used.
 
-The same Apps Script web app handles dropdown reads and form submissions. Vercel calls it server-side with the shared secret. Do not put the secret in browser code.
+## One-time Google Sheets setup
+
+1. In Google Cloud Console, create or select a project and enable the **Google Sheets API**.
+2. Create a **service account** and generate a JSON key.
+3. Share the existing Google spreadsheet with the service account's `client_email` as an **Editor**. Do not make the spreadsheet public.
+4. Keep the complete service-account JSON private. Add it to Vercel as the `GOOGLE_SERVICE_ACCOUNT_JSON` environment variable.
+
+The spreadsheet ID defaults to the existing sheet:
+`1y2t5s85_XnAph3bAJQagzA9dKXSdvbb01temfzMFWlY`
+
+Optionally set `GOOGLE_SHEET_ID` in Vercel if the spreadsheet ID changes.
+
+The `Conditions` tab keeps the same layout as the original Apps Script:
+- First row, columns B onward: Door Type names.
+- Column A below the header: approval type section labels (PROFILE, INFILL, ACCESSORIES/COMPONENTS, INSTALLATION).
+- Values in each door-type column are the corresponding Specify Request options.
+
+Dropdown data is read from the sheet when requested; edits to Conditions do not require a Vercel redeployment.
+
+## One-time Resend setup
+
+1. Create a Resend account.
+2. Verify a sender domain you control in Resend.
+3. Add these Vercel environment variables:
+   - `RESEND_API_KEY`: your Resend API key.
+   - `RESEND_FROM_EMAIL`: a verified sender address on that domain (for example, `approvals@yourdomain.com`).
+
+The confirmation email subject and content retain the original form's wording and submitted-field summary. The sender display name is **Approval Form System**.
 
 ## Vercel setup
-1. Import this GitHub repository.
-2. Set project name to `aristo-non-standard-approval`.
-3. Add these Production environment variables:
-   - `APPS_SCRIPT_WEB_APP_URL`: the deployed Apps Script `/exec` URL.
-   - `APPS_SCRIPT_SHARED_SECRET`: exactly the same value as Apps Script `API_SECRET`.
-4. Deploy (or redeploy after adding environment variables).
 
-Expected default URL: `https://aristo-non-standard-approval.vercel.app`, if that project name is available.
+1. Import this GitHub repository into Vercel.
+2. Add the environment variables above to the Vercel project (Production, and Preview if you plan to test Preview deployments).
+3. Deploy or redeploy after adding the variables.
 
-## Updating Conditions
-Edit the existing Google Sheet's `Conditions` tab. Dropdown data is fetched from Apps Script; no Vercel redeployment is needed. Apps Script caches Conditions for 60 seconds. Run `clearCache()` in Apps Script to clear the cache immediately after a change.
+Required environment variables:
+- `GOOGLE_SERVICE_ACCOUNT_JSON`
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL`
 
-## Test before sharing
-- Confirm Door Type options load.
-- Confirm Specify Request options update after selecting Door Type and Approval Type.
-- Submit one test record.
-- Verify it appears in the existing `Submissions` tab.
-- Verify the confirmation email arrives at the entered email address.
+Optional:
+- `GOOGLE_SHEET_ID`
+
+## Submission behavior
+
+- The form validates required fields before submission.
+- A row is appended to the existing `Submissions` tab.
+- If that tab does not exist, Vercel creates it and adds the original headers.
+- The confirmation email is attempted only after the sheet write succeeds.
+- If the sheet save succeeds but email sending fails, the API reports that the submission was saved and the email was not sent. It does not discard the saved submission.
 
 Existing historic submissions are not imported, overwritten, or changed.
+
+## Test before sharing
+
+- Confirm Door Type options load.
+- Select Door Type and Approval Type; confirm Specify Request updates.
+- Submit one test record.
+- Verify the row appears in the existing `Submissions` tab.
+- Verify the confirmation email arrives at the entered address.
