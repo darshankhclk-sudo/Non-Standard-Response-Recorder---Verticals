@@ -90,23 +90,21 @@ module.exports = async (req, res) => {
     // Send the confirmation only after Google Sheets confirms the row was saved.
     let emailSent = false;
     try {
-      const apiKey = process.env.RESEND_API_KEY;
-      const from = process.env.RESEND_FROM_EMAIL;
-      if (!apiKey || !from) throw new Error('Resend is not configured.');
-      const emailResponse = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from: 'Approval Form System <' + from + '>',
-          to: [data.email],
-          subject: 'Approval Form Submission Received - OPR: ' + data.oprNo,
-          html: createEmailBody(data),
-        }),
+      const nodemailer = require('nodemailer');
+      const gmailUser = process.env.GMAIL_USER;
+      const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
+      if (!gmailUser || !gmailAppPassword) throw new Error('Gmail SMTP is not configured.');
+
+      const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: { user: gmailUser, pass: gmailAppPassword },
       });
-      if (!emailResponse.ok) {
-        const detail = await emailResponse.text();
-        throw new Error('Resend error: ' + detail);
-      }
+      await transporter.sendMail({
+        from: '"Approval Form System" <' + gmailUser + '>',
+        to: data.email,
+        subject: 'Approval Form Submission Received - OPR: ' + data.oprNo,
+        html: createEmailBody(data),
+      });
       emailSent = true;
     } catch (emailError) {
       console.error('Confirmation email failed after sheet save:', emailError);
