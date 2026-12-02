@@ -13,28 +13,24 @@ module.exports = async (req, res) => {
     const rows = response.data.values || [];
     if (!rows.length) return res.status(200).json({ doorTypes: [], options: [] });
 
-    const doorTypes = rows[0].slice(1).map(v => String(v || '').trim()).filter(Boolean);
+    // Keep blank header positions internally so spreadsheet column indexes remain aligned.
+    const doorTypeHeaders = rows[0].slice(1).map(v => String(v || '').trim());
+    const doorTypes = doorTypeHeaders.filter(Boolean);
+    const validApprovalTypes = ['PROFILE', 'INFILL', 'ACCESSORIES/COMPONENTS', 'INSTALLATION'];
     const structured = {};
     doorTypes.forEach(type => {
-      structured[type] = {
-        'PROFILE': [],
-        'INFILL': [],
-        'ACCESSORIES/COMPONENTS': [],
-        'INSTALLATION': [],
-      };
+      structured[type] = Object.fromEntries(validApprovalTypes.map(name => [name, []]));
     });
 
-    const validTypes = new Set(Object.keys(structured[doorTypes[0] || ''] || {}));
     let currentApprovalType = '';
-
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i] || [];
       const firstCell = String(row[0] || '').trim().toUpperCase();
-      if (validTypes.has(firstCell)) currentApprovalType = firstCell;
+      if (validApprovalTypes.includes(firstCell)) currentApprovalType = firstCell;
 
       if (!currentApprovalType) continue;
       for (let j = 1; j < row.length; j++) {
-        const doorType = doorTypes[j - 1];
+        const doorType = doorTypeHeaders[j - 1];
         const value = String(row[j] || '').trim();
         if (doorType && value && structured[doorType] &&
             !structured[doorType][currentApprovalType].includes(value)) {
