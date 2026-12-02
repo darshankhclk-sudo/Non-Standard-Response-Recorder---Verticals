@@ -1,1 +1,8 @@
-{"name":"aristo-non-standard-approval","version":"1.0.0","private":true}
+{
+  "name": "aristo-non-standard-approval",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "googleapis": "^144.0.0"
+  }
+}
