@@ -1,16 +1,56 @@
+const { getSheetsClient, SPREADSHEET_ID } = require('../lib/googleSheets');
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
-  if (req.method !== 'GET') return res.status(405).json({ error:'Method not allowed' });
-  const endpoint=process.env.APPS_SCRIPT_WEB_APP_URL, secret=process.env.APPS_SCRIPT_SHARED_SECRET;
-  if(!endpoint||!secret)return res.status(500).json({error:'Google Apps Script connection is not configured.'});
-  const hasDoor=Boolean(req.query && req.query.doorType), hasApproval=Boolean(req.query && req.query.approvalType);
-  const payload=hasDoor&&hasApproval
-    ? {action:'getThirdDropdownOptions',doorType:req.query.doorType,approvalType:req.query.approvalType,apiSecret:secret}
-    : {action:'getFirstDropdownOptions',apiSecret:secret};
-  try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),redirect:'follow'});
-    const data=await response.json();
-    if(!response.ok||!data.success)throw new Error(data.error||'Google Apps Script request failed.');
-    return res.status(200).json(hasDoor&&hasApproval?{options:data.options||[]}:{doorTypes:data.options||[]});
-  }catch(error){console.error('Dropdown API error:',error);return res.status(502).json({error:error.message||'Unable to load dropdown options.'});}
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
+  try {
+    const sheets = await getSheetsClient();
+    const response = await sheets.spreadsheets.values.get({
+      spreadsheetId: SPREADSHEET_ID,
+      range: "'Conditions'!A:ZZ",
+    });
+    const rows = response.data.values || [];
+    if (!rows.length) return res.status(200).json({ doorTypes: [], options: [] });
+
+    const doorTypes = rows[0].slice(1).map(v => String(v || '').trim()).filter(Boolean);
+    const structured = {};
+    doorTypes.forEach(type => {
+      structured[type] = {
+        'PROFILE': [],
+        'INFILL': [],
+        'ACCESSORIES/COMPONENTS': [],
+        'INSTALLATION': [],
+      };
+    });
+
+    const validTypes = new Set(Object.keys(structured[doorTypes[0] || ''] || {}));
+    let currentApprovalType = '';
+
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const firstCell = String(row[0] || '').trim().toUpperCase();
+      if (validTypes.has(firstCell)) currentApprovalType = firstCell;
+
+      if (!currentApprovalType) continue;
+      for (let j = 1; j < row.length; j++) {
+        const doorType = doorTypes[j - 1];
+        const value = String(row[j] || '').trim();
+        if (doorType && value && structured[doorType] &&
+            !structured[doorType][currentApprovalType].includes(value)) {
+          structured[doorType][currentApprovalType].push(value);
+        }
+      }
+    }
+
+    const doorType = String(req.query.doorType || '');
+    const approvalType = String(req.query.approvalType || '').toUpperCase();
+    if (doorType && approvalType) {
+      return res.status(200).json({ options: structured[doorType]?.[approvalType] || [] });
+    }
+    return res.status(200).json({ doorTypes });
+  } catch (error) {
+    console.error('Dropdown API error:', error);
+    return res.status(500).json({ error: 'Unable to load dropdown options from Google Sheets.' });
+  }
 };
