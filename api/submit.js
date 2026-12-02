@@ -7,7 +7,7 @@ module.exports = async (req, res) => {
   const missing = required.filter(key => !String(data[key] || '').trim());
   if (missing.length) return res.status(400).json({ error: `Please complete all required fields: ${missing.join(', ')}` });
   try {
-    const response = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({apiSecret:secret,formData:data}), redirect:'follow' });
+    const response = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'submitFormData',apiSecret:secret,formData:data}), redirect:'follow' });
     const text = await response.text(); let result;
     try { result = JSON.parse(text); } catch { throw new Error('Google Apps Script did not return JSON. Check its Web App deployment and access settings.'); }
     if (!response.ok || !result.success) return res.status(502).json({error:result.error || 'Could not save the submission to Google Sheets.'});
