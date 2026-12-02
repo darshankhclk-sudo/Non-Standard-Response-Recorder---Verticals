@@ -47,8 +47,8 @@ The confirmation email subject and content retain the original form's wording an
 
 Required environment variables:
 - `GOOGLE_SERVICE_ACCOUNT_JSON`
-- `RESEND_API_KEY`
-- `RESEND_FROM_EMAIL`
+- `GMAIL_USER`
+- `GMAIL_APP_PASSWORD`
 
 Optional:
 - `GOOGLE_SHEET_ID`
